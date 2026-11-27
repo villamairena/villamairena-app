@@ -562,10 +562,11 @@
   }
   var REPORT_API = "https://villamairena.com/ejer/report.php";
   function renderReport() {
-    var r = T.contact.report;
+    var r = T.contact.report; setTimeout(loadRooms, 0);
     return '<form class="card report" id="meld" novalidate><h3>' + esc(r.title) + '</h3><p class="muted" style="font-size:.9rem">' + esc(r.intro) + "</p>" +
       '<div class="seg" role="radiogroup"><label><input type="radio" name="type" value="issue" checked><span>' + esc(r.issue) + '</span></label><label><input type="radio" name="type" value="idea"><span>' + esc(r.idea) + "</span></label></div>" +
       '<label class="fl" for="r-where">' + esc(r.where) + '</label><select id="r-where" name="where" class="sel"><option value="">' + esc(r.choose) + '</option><optgroup label="' + esc(r.inside) + '">' + r.roomsIn.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + '</optgroup><optgroup label="' + esc(r.outside) + '">' + r.roomsOut.map(function (x) { return "<option>" + esc(x) + "</option>"; }).join("") + "</optgroup><option>" + esc(r.other) + "</option></select>" +
+      '<div id="r-item-w" hidden><label class="fl" for="r-item">' + esc(r.what) + '</label><select id="r-item" class="sel"></select></div>' +
       '<label class="fl" for="r-text">' + esc(r.text) + '</label><textarea id="r-text" name="text" rows="4" maxlength="2000"></textarea>' +
       '<label class="photobtn" for="r-photo"><svg aria-hidden="true"><use href="#i-cam"/></svg><span id="r-photo-l">' + esc(r.photo) + '</span><input id="r-photo" type="file" accept="image/*" capture="environment"></label>' +
       '<img id="r-prev" alt="" hidden>' +
@@ -575,6 +576,24 @@
       '<button class="cta" type="submit" style="border:0;cursor:pointer;justify-content:center">' + esc(r.send) + "</button>" +
       '<p class="muted" style="font-size:.8rem">' + esc(r.urgent) + "</p></form>";
   }
+  // Rum og ting hentes fra admin (samme rum som Møbler og indretning / Inventarlisten), så appen altid er opdateret
+  var ROOMS_API = "https://villamairena.com/ejer/app-rum.php", rRooms = null;
+  function loadRooms() {
+    var sel = document.getElementById("r-where"); if (!sel) return;
+    fetch(ROOMS_API + "?lang=" + lang + "&t=" + Date.now(), { cache: "no-store" }).then(function (x) { if (!x.ok) throw 0; return x.json(); }).then(function (d) {
+      var L = (d && d.rum) || []; sel = document.getElementById("r-where"); if (!L.length || !sel) return;
+      rRooms = L; var r = T.contact.report;
+      sel.innerHTML = '<option value="">' + esc(r.choose) + "</option>" + L.map(function (x, i) { return '<option value="r' + i + '">' + esc(x.n) + "</option>"; }).join("") + '<option value="">' + esc(r.other) + "</option>";
+    }).catch(function () {});   // uden forbindelse bruges den faste liste
+  }
+  document.addEventListener("change", function (e) {
+    if (e.target.id !== "r-where") return;
+    var w = document.getElementById("r-item-w"), s = document.getElementById("r-item"), r = T.contact.report, v = e.target.value;
+    var room = rRooms && v.charAt(0) === "r" ? rRooms[+v.slice(1)] : null;
+    if (!room) { w.hidden = true; s.innerHTML = ""; return; }
+    s.innerHTML = '<option value="">' + esc(r.chooseItem) + "</option>" + room.items.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + "</option>"; }).join("") + '<option value="o">' + esc(r.otherItem) + "</option>";
+    w.hidden = false;
+  });
   var rBlob = null;
   function shrink(file) {
     return new Promise(function (res) {
@@ -605,7 +624,11 @@
     if (!text && !rBlob) { msg.textContent = r.empty; return; }
     var fd = new FormData();
     fd.append("type", f.querySelector('input[name="type"]:checked').value);
-    fd.append("where", f.querySelector("#r-where").value); fd.append("text", text);
+    var wv = f.querySelector("#r-where").value, room = rRooms && wv.charAt(0) === "r" ? rRooms[+wv.slice(1)] : null, iv = f.querySelector("#r-item").value, item = room && iv !== "" && iv !== "o" ? room.items[+iv] : null;
+    var wsel = f.querySelector("#r-where"), wtxt = wsel.selectedIndex > 0 ? wsel.options[wsel.selectedIndex].text : "";
+    fd.append("where", room ? room.n + (item ? " – " + item.n : "") : wtxt); fd.append("text", text);
+    if (room) { fd.append("room_id", room.id); fd.append("room_da", room.da); }
+    if (item) { fd.append("item_id", item.id); fd.append("item_da", item.da); }
     fd.append("name", f.querySelector("#r-name").value); fd.append("website", f.querySelector(".hp").value); fd.append("lang", lang);
     if (rBlob) fd.append("photo", rBlob, "foto.jpg");
     btn.disabled = true; btn.textContent = r.sending; msg.textContent = "";
