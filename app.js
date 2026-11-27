@@ -1028,6 +1028,8 @@
   var sel = document.getElementById("lang");
   sel.innerHTML = LANGS.map(function (l) { return '<option value="' + l + '">' + C[l].langName + "</option>"; }).join("");
   renderAll();
+  // Åbnet direkte på en vejledning = et QR-klistermærke er scannet – tælles i admin
+  (function () { var m = /^#vejl-([a-f0-9]{8})$/.exec(location.hash || ""); if (m) try { fetch(VEJL_API + "?scan=" + m[1], { cache: "no-store", keepalive: true }).catch(function () {}); } catch (e) {} })();
   show((location.hash || "").slice(1));
   loadGuest();
 })();
