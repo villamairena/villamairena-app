@@ -586,13 +586,18 @@
       sel.innerHTML = '<option value="">' + esc(r.choose) + "</option>" + L.map(function (x, i) { return '<option value="r' + i + '">' + esc(x.n) + "</option>"; }).join("") + '<option value="">' + esc(r.other) + "</option>";
     }).catch(function () {});   // uden forbindelse bruges den faste liste
   }
+  function rIdea() { var c = document.querySelector('#meld input[name="type"]:checked'); return !!c && c.value === "idea"; }
   document.addEventListener("change", function (e) {
+    if (e.target.name === "type" && e.target.closest("#meld")) {   // forslag: ingen "Hvad er gået i stykker?"
+      var w0 = document.getElementById("r-item-w"); if (rIdea()) w0.hidden = true; else { var ws = document.getElementById("r-where"); ws.dispatchEvent(new Event("change", { bubbles: true })); }
+      return;
+    }
     if (e.target.id !== "r-where") return;
     var w = document.getElementById("r-item-w"), s = document.getElementById("r-item"), r = T.contact.report, v = e.target.value;
     var room = rRooms && v.charAt(0) === "r" ? rRooms[+v.slice(1)] : null;
     if (!room) { w.hidden = true; s.innerHTML = ""; return; }
     s.innerHTML = '<option value="">' + esc(r.chooseItem) + "</option>" + room.items.map(function (x, i) { return '<option value="' + i + '">' + esc(x.n) + "</option>"; }).join("") + '<option value="o">' + esc(r.otherItem) + "</option>";
-    w.hidden = false;
+    w.hidden = rIdea();
   });
   var rBlob = null;
   function shrink(file) {
@@ -624,7 +629,7 @@
     if (!text && !rBlob) { msg.textContent = r.empty; return; }
     var fd = new FormData();
     fd.append("type", f.querySelector('input[name="type"]:checked').value);
-    var wv = f.querySelector("#r-where").value, room = rRooms && wv.charAt(0) === "r" ? rRooms[+wv.slice(1)] : null, iv = f.querySelector("#r-item").value, item = room && iv !== "" && iv !== "o" ? room.items[+iv] : null;
+    var wv = f.querySelector("#r-where").value, room = rRooms && wv.charAt(0) === "r" ? rRooms[+wv.slice(1)] : null, iv = f.querySelector("#r-item").value, item = room && !rIdea() && iv !== "" && iv !== "o" ? room.items[+iv] : null;
     var wsel = f.querySelector("#r-where"), wtxt = wsel.selectedIndex > 0 ? wsel.options[wsel.selectedIndex].text : "";
     fd.append("where", room ? room.n + (item ? " – " + item.n : "") : wtxt); fd.append("text", text);
     if (room) { fd.append("room_id", room.id); fd.append("room_da", room.da); }
