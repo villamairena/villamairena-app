@@ -149,7 +149,7 @@
     return '<a class="card leave" href="#afrejse">' + ic("i-key") + "<span><strong>" + esc(d <= 0 ? x.leaveToday : x.leaveTomorrow) + "</strong><br>" + esc(x.leaveSee) + "</span></a>";
   }
   function renderHouse() {
-    var h = T.house, keys = ["living", "kitchen", "bath", "closet"];
+    var h = T.house, keys = ["living", "kitchen", "bath", "closet"]; setTimeout(loadVejl, 0);
     return '<div class="stack"><p class="eyebrow">' + esc(h.eyebrow) + "</p><h2>" + esc(h.title) + '</h2><div class="facts">' +
       h.chips.map(function (c) { return '<span class="chip">' + esc(c) + "</span>"; }).join("") + "</div></div>" +
       '<div class="gal">' + keys.map(function (k) { return '<figure><img src="' + img(k) + '" alt="' + esc(h.gallery[k]) + '" data-zoom><figcaption>' + esc(h.gallery[k]) + "</figcaption></figure>"; }).join("") + "</div>" +
@@ -164,10 +164,7 @@
       '<p class="muted" style="font-size:.9rem">' + esc(h.poolText) + "</p></div>" +
       '<div class="card" id="regler"><h3>' + esc(E().rulesTitle) + '</h3><p class="muted" style="font-size:.9rem">' + esc(E().rulesIntro) + "</p>" + infoList(E().rules || []) + "</div>" +
       '<div class="stack" id="saadan"><h3 style="font-size:1.35rem">' + esc(h.howTitle) + '</h3><p class="muted" style="font-size:.9rem">' + esc(h.howIntro) + "</p>" +
-      T.how.map(function (x) {
-        return '<details class="how" id="' + x.id + '"><summary><span class="hi">' + ic(x.icon) + "</span>" + esc(x.title) + "</summary>" +
-          (x.body.length ? "<ul>" + x.body.map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + "</ul>" : "") + (x.bins ? '<div class="bins">' + x.bins.map(function (b) { return '<div class="bin"><span class="dot" style="background:' + b[0] + '"></span><span><strong>' + esc(b[1]) + "</strong><br>" + esc(b[2]) + "</span></div>"; }).join("") + "</div>" : "") + (x.check ? checklist(x) + reviewBlock() : "") + (x.todo ? "<p>" + todo(x.todo) + "</p>" : "") + "</details>";
-      }).join("") + "</div>" + renderReport();
+      '<div id="howlist">' + T.how.map(howHtml).join("") + "</div></div>" + renderReport();
   }
 
   function places(list, sug) {
@@ -897,9 +894,33 @@
     var sel = document.getElementById("lang"); sel.value = lang; sel.setAttribute("aria-label", T.ui.language);
     loadWx();
   }
+  // Ét punkt i "Sådan virker huset" (bruges både til den faste tekst og til vejledningerne fra admin)
+  function howHtml(x) {
+    return '<details class="how" id="' + esc(x.id) + '"' + (x.vid ? ' data-vid="' + esc(x.vid) + '"' : "") + '><summary><span class="hi"' + (x.emoji ? ' style="font-size:1.25rem;line-height:1"' : "") + ">" + (x.emoji ? esc(x.emoji) : ic(x.icon)) + "</span>" + esc(x.title) + "</summary>" +
+      (x.body.length ? (x.ol ? "<ol>" : "<ul>") + x.body.map(function (b) { return "<li>" + esc(b) + "</li>"; }).join("") + (x.ol ? "</ol>" : "</ul>") : "") +
+      (x.fotos && x.fotos.length ? '<div class="gal">' + x.fotos.map(function (f) { return '<figure><img src="' + esc(f.u) + '" alt="' + esc(f.t || x.title) + '" loading="lazy" data-zoom>' + (f.t ? "<figcaption>" + esc(f.t) + "</figcaption>" : "") + "</figure>"; }).join("") + "</div>" : "") +
+      (x.bins ? '<div class="bins">' + x.bins.map(function (b) { return '<div class="bin"><span class="dot" style="background:' + b[0] + '"></span><span><strong>' + esc(b[1]) + "</strong><br>" + esc(b[2]) + "</span></div>"; }).join("") + "</div>" : "") +
+      (x.check ? checklist(x) + reviewBlock() : "") + (x.todo && !x.body.length ? "<p>" + todo(x.todo) + "</p>" : "") + "</details>";
+  }
+  // "Sådan virker …"-vejledninger fra admin (QR-klistermærkerne på apparaterne peger på #vejl-<id>)
+  var VEJL_API = "https://villamairena.com/ejer/app-vejledninger.php", vejlWant = null;
+  function loadVejl() {
+    var box = document.getElementById("howlist"); if (!box) return;
+    fetch(VEJL_API + "?lang=" + lang + "&t=" + Date.now(), { cache: "no-store" }).then(function (x) { if (!x.ok) throw 0; return x.json(); }).then(function (d) {
+      var L = (d && d.vejledninger) || []; box = document.getElementById("howlist"); if (!box || !L.length) return;
+      var open = {}; [].forEach.call(box.querySelectorAll("details[open]"), function (e) { open[e.id] = 1; });
+      box.innerHTML = L.map(function (v) {
+        var sx = v.key ? (T.how || []).filter(function (h) { return h.id === v.key; })[0] : null;   // affaldsfarver, tjekliste m.m. fra den faste tekst
+        return howHtml(Object.assign({}, sx || {}, { id: v.key || "vejl-" + v.id, vid: v.id, icon: (sx && sx.icon) || v.aicon, emoji: (sx || v.aicon) ? "" : v.ic, title: v.t, body: v.steps, ol: !v.key, fotos: v.fotos }));
+      }).join("");
+      [].forEach.call(box.querySelectorAll("details"), function (e) { if (open[e.id]) e.open = true; });
+      if (vejlWant) { var el = box.querySelector('[data-vid="' + vejlWant.slice(5) + '"]'); vejlWant = null; if (el) { el.open = true; setTimeout(function () { el.scrollIntoView({ block: "start" }); }, 30); } }
+    }).catch(function () {});   // uden forbindelse vises den faste tekst
+  }
   function show(target, noScroll) {
     var tab = target, focusEl = null;
     if (HOW_IDS.indexOf(target) >= 0) { tab = "huset"; focusEl = target; }
+    else if (/^vejl-[a-f0-9]{8}$/.test(target)) { tab = "huset"; var vel = document.querySelector('[data-vid="' + target.slice(5) + '"]'); if (vel) { focusEl = vel.id; } else vejlWant = target; }
     else if (target === "sikkerhed") { tab = "kontakt"; focusEl = target; }
     else if (target === "meld" || target === "regler") { tab = "huset"; focusEl = target; }
     else if (target === "transport") { tab = "ankomst"; focusEl = target; }
